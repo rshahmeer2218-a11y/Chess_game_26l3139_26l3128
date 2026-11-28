@@ -203,9 +203,35 @@ bool validMove(char b[8][8], int sr, int sc,
     return true;
 }
 
+bool hasLegalMove(char b[8][8], bool whiteTurn)
+{
+    for (int r = 0; r < 8; r++)
+    {
+        for (int c = 0; c < 8; c++)
+        {
+            if (whiteTurn && !whitePiece(b[r][c]))
+                continue;
+
+            if (!whiteTurn && !blackPiece(b[r][c]))
+                continue;
+
+            for (int i = 0; i < 8; i++)
+            {
+                for (int j = 0; j < 8; j++)
+                {
+                    if (validMove(b, r, c, i, j, whiteTurn))
+                        return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
 int main()
 {
-    char board[8][8] =
+    char startBoard[8][8] =
     {
         {'r','n','b','q','k','b','n','r'},
         {'p','p','p','p','p','p','p','p'},
@@ -217,9 +243,19 @@ int main()
         {'R','N','B','Q','K','B','N','R'}
     };
 
+    char board[8][8];
+
+    for (int i = 0; i < 8; i++)
+        for (int j = 0; j < 8; j++)
+            board[i][j] = startBoard[i][j];
+
     bool whiteTurn = true;
     bool selected = false;
+    bool gameOver = false;
+    bool check = false;
+
     int sr = -1, sc = -1;
+    int kingRow = -1, kingCol = -1;
 
     RenderWindow window(VideoMode({800, 800}), "Chess Game");
     window.setFramerateLimit(60);
@@ -245,7 +281,7 @@ int main()
             if (const auto* mouse =
                 event->getIf<Event::MouseButtonPressed>())
             {
-                if (mouse->button == Mouse::Button::Left)
+                if (mouse->button == Mouse::Button::Left && !gameOver)
                 {
                     int col = mouse->position.x / 100;
                     int row = mouse->position.y / 100;
@@ -272,6 +308,25 @@ int main()
 
                             whiteTurn = !whiteTurn;
                             selected = false;
+
+                            char king = whiteTurn ? 'K' : 'k';
+
+                            kingRow = -1;
+                            kingCol = -1;
+
+                            for (int i = 0; i < 8; i++)
+                                for (int j = 0; j < 8; j++)
+                                    if (board[i][j] == king)
+                                    {
+                                        kingRow = i;
+                                        kingCol = j;
+                                    }
+
+                            check = squareAttacked(
+                                board, kingRow, kingCol, !whiteTurn);
+
+                            if (!hasLegalMove(board, whiteTurn))
+                                gameOver = true;
                         }
                         else
                         {
@@ -282,11 +337,31 @@ int main()
             }
         }
 
-        if (whiteTurn)
-            window.setTitle("Chess - White ki baari");
-        else
-            window.setTitle("Chess - Black ki baari");
+        string title;
 
+        if (gameOver && check)
+        {
+            if (whiteTurn)
+                title = "CHECKMATE! Black wins - R = restart";
+            else
+                title = "CHECKMATE! White wins - R = restart";
+        }
+        else if (gameOver)
+        {
+            title = "STALEMATE! Draw - R = restart";
+        }
+        else
+        {
+            if (whiteTurn)
+                title = "Chess - White ki baari";
+            else
+                title = "Chess - Black ki baari";
+
+            if (check)
+                title += " (CHECK!)";
+        }
+
+        window.setTitle(title);
         window.clear();
 
         for (int row = 0; row < 8; row++)
@@ -303,6 +378,9 @@ int main()
                     square.setFillColor(Color(240, 217, 181));
                 else
                     square.setFillColor(Color(181, 136, 99));
+
+                if (check && row == kingRow && col == kingCol)
+                    square.setFillColor(Color(220, 60, 60));
 
                 window.draw(square);
 
